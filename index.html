@@ -42,6 +42,7 @@ code{background:var(--mute-bg);padding:1px 5px;border-radius:4px;font-size:12px}
 .btn-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;color:var(--muted);font-size:18px;line-height:1}
 .btn-icon:hover{background:var(--mute-bg);color:var(--txt)}
 .btn-icon:disabled{opacity:.35;cursor:default;background:transparent}
+.btn-icon.btn-del{color:var(--err)} .btn-icon.btn-del:hover{background:var(--err-bg);color:var(--err)}
 .btn-link{background:none;border:0;padding:0;color:var(--pri2);cursor:pointer;font-weight:600;font-size:12px}
 .btn-link:hover{text-decoration:underline}
 .pulsa{box-shadow:0 0 0 0 rgba(251,174,64,.7);animation:pulsa 1.8s infinite}
@@ -199,6 +200,16 @@ body.com-editor{overflow:hidden}
 .btn-zap:hover{background:#178a45} .btn-zap .ic{width:16px;height:16px}
 .conf-pres{margin-bottom:14px}
 .conf-pres textarea{width:100%;margin-top:8px}
+.gz-bloco{border:1px solid var(--linha);border-radius:10px;padding:12px 14px;margin-top:12px}
+.gz-bloco h4{margin:0 0 4px;font-size:14px} .gz-bloco textarea{width:100%}
+.gz-prog{display:flex;align-items:center;gap:10px;margin:8px 0} .gz-prog .prog{flex:1}
+.gz-prox{width:100%;justify-content:center;padding:11px;font-size:14px}
+.gz-prox:disabled{background:var(--mute-bg);border-color:var(--linha);color:var(--muted);cursor:default}
+.gz-lista{margin-top:10px;max-height:40vh;overflow:auto;border-top:1px solid var(--linha2)}
+.gz-linha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--linha2)}
+.gz-nome{display:flex;flex-direction:column;min-width:0} .gz-nome b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gz-linha.gz-ok .gz-nome b::after{content:' ✓';color:#1FA855}
+.gz-linha.gz-ok .btn-zap{background:#fff;color:#1FA855;box-shadow:inset 0 0 0 1px #1FA855}
 .vol-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .vol-resumo>div{background:#fff;border:1px solid var(--linha);border-radius:10px;padding:10px 14px}
 .vol-resumo b{display:block;font-size:22px;color:var(--marinho)} .vol-resumo span{font-size:12px;color:var(--muted)}
@@ -266,7 +277,10 @@ body.com-editor{overflow:hidden}
   .tab-cartoes td[data-l]{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .tab-cartoes td[data-l]::before{content:attr(data-l);flex:0 0 74px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
   .tab-cartoes td.dir{position:absolute;top:8px;right:6px;width:auto;padding:0;display:flex;gap:2px}
-  .tab-cartoes td.dir .btn-icon{width:42px;height:42px}
+  .tab-cartoes td.dir .btn-icon{width:42px;height:42px;border-color:var(--linha);background:#fff}
+  .tab-cartoes td.dir .btn-icon.btn-del{background:var(--err-bg);border-color:#E6C2C2;color:var(--err)}
+  .tab-cartoes td.dir{gap:6px}
+  .tab-cartoes.tab-docs tr{padding-right:110px}
   .tab-cartoes td .sm{margin:0}
   .tab-cartoes .prog{width:70px}
   .pg-topo .acoes{width:100%} .pg-topo .acoes .btn{flex:1 1 auto;justify-content:center}
@@ -1337,7 +1351,7 @@ function telaDocs() {
         <td data-l="Data">${esc(d.data || '—')}</td>
         <td data-l="Assinaturas">${d.total ? `<div class="prog"><i style="width:${Math.round(100 * d.assinados / d.total)}%"></i></div><span class="sm">${d.assinados}/${d.total}</span>` : '<span class="muted sm">—</span>'}</td>
         <td data-l="Situação">${bdg(d.status)}</td>
-        <td class="dir"><button class="btn-icon" data-imp="${esc(d.id)}" title="Imprimir">${ic('print')}</button>${podeAdmin() ? `<button class="btn-icon" data-del="${esc(d.id)}" title="Excluir documento" aria-label="Excluir documento ${esc(d.id)}">${ic('trash')}</button>` : ''}</td></tr>`).join('')}</tbody>
+        <td class="dir"><button class="btn-icon" data-imp="${esc(d.id)}" title="Imprimir">${ic('print')}</button>${podeAdmin() ? `<button class="btn-icon btn-del" data-del="${esc(d.id)}" title="Excluir documento" aria-label="Excluir documento ${esc(d.id)}">${ic('trash')}</button>` : ''}</td></tr>`).join('')}</tbody>
     </table></div>` : `<div class="vazio">${ic('doc')}<p>${S.docs.length ? 'Nenhum documento com esses filtros.' : 'Nenhum documento emitido ainda. Comece por <b>Nova PT</b> ou <b>Nova APR</b>.'}</p></div>`}
   </section>`;
   $('#b-nova-pt').onclick = () => novaPT().catch(falha);
@@ -2137,7 +2151,8 @@ async function telaVoluntarios() {
         <textarea id="cp-msg" rows="4">${esc(CP.msg || MSG_CONFIRMA_PADRAO)}</textarea>
         <p class="muted sm">Campos: <code>{nome}</code> <code>{data}</code> <code>{local}</code>.</p>
         <div class="dir"><button class="btn btn-ghost" id="cp-pad" type="button">Restaurar padrão</button></div></details>
-      <p class="muted sm" style="margin:8px 0 0">Informe a data e toque no botão <b>WhatsApp</b> ao lado de cada voluntário: o WhatsApp abre com a mensagem pronta para você enviar.</p></div>
+      <p class="muted sm" style="margin:8px 0 0">Informe a data e toque no botão <b>WhatsApp</b> ao lado de cada voluntário, ou use <b>Enviar a todos os aptos</b> para mandar a mensagem em sequência a todos os aptos (respeita o filtro de casas de oração).</p>
+      <div class="dir" style="margin-top:10px"><button type="button" class="btn btn-zapg" id="cp-todos">${ic('whats')} Enviar a todos os aptos</button></div></div>
     <div class="filtros">
       <label class="busca">${ic('search')}<input id="v-busca" placeholder="Buscar por nome, código ou casa de oração…" value="${esc(f.busca)}"></label>
       <details class="multi" id="v-casas" ${f.abre ? 'open' : ''}><summary>${f.casas.length ? (f.casas.length === 1 ? esc(f.casas[0]) : f.casas.length + ' casas de oração') : 'Todas as casas de oração'}</summary>
@@ -2170,6 +2185,7 @@ async function telaVoluntarios() {
   ['cp-data', 'cp-local', 'cp-msg'].forEach(id => $('#' + id).oninput = () => { CP.data = $('#cp-data').value; CP.local = $('#cp-local').value; CP.msg = $('#cp-msg').value === MSG_CONFIRMA_PADRAO ? '' : $('#cp-msg').value; salvarCP(); });
   $('#cp-pad').onclick = () => { $('#cp-msg').value = MSG_CONFIRMA_PADRAO; CP.msg = ''; salvarCP(); };
   $$('[data-zap]').forEach(b => b.onclick = () => abrirZap(b.dataset.zap));
+  $('#cp-todos').onclick = () => envioGrupoZap(S.fv.casas);
   $$('[data-aso]').forEach(b => b.onclick = () => abrirAtestado(b.dataset.aso));
   if (adm) {
     $('#v-anexos').onclick = () => $('#v-anexos-f').click();
@@ -2237,17 +2253,76 @@ function celulaZap(v) {
   return `<button type="button" class="btn-zap" data-zap="${esc(v.id)}" title="Confirmar presença pelo WhatsApp">${ic('whats')} WhatsApp</button>${txt}`;
 }
 
+const primeiroNome = n => { const p = String(n || '').trim().split(' ')[0]; return p.charAt(0) + p.slice(1).toLowerCase(); };
+function msgConfirma(nome, modelo) {
+  const data = ($('#cp-data').value || '').trim(), local = ($('#cp-local').value || '').trim();
+  return (modelo || $('#cp-msg').value || MSG_CONFIRMA_PADRAO)
+    .replace(/\{nome\}/g, nome).replace(/\{data\}/g, data).replace(/\{local\}/g, local ? ', ' + local : '');
+}
+
 function abrirZap(id) {
   const v = S.vol.filter(x => x.id === id)[0]; if (!v) return;
   const d = normFone(v.telefone);
   if (!foneValido(d)) { toast('Telefone inválido ou incompleto.', 'erro'); return; }
+  if (!($('#cp-data').value || '').trim()) { toast('Informe a data do trabalho em altura antes de enviar.', 'aviso'); $('#cp-data').focus(); return; }
+  window.open('https://wa.me/55' + d + '?text=' + encodeURIComponent(msgConfirma(primeiroNome(v.nome))), '_blank', 'noopener');
+}
+
+// ---------- Envio em grupo: a mesma mensagem para todos os aptos ----------
+// O WhatsApp não permite mandar para vários números num só link: aqui cada contato abre em sequência
+// (um toque por pessoa, a mensagem já personalizada) ou o texto vai para um grupo do WhatsApp escolhido.
+const ENVIADOS_ZAP = {};   // chave "data|id" → já aberto nesta sessão
+function envioGrupoZap(sel) {
   const data = ($('#cp-data').value || '').trim();
   if (!data) { toast('Informe a data do trabalho em altura antes de enviar.', 'aviso'); $('#cp-data').focus(); return; }
-  const local = ($('#cp-local').value || '').trim();
-  const msg = ($('#cp-msg').value || MSG_CONFIRMA_PADRAO)
-    .replace(/\{nome\}/g, String(v.nome).split(' ')[0].charAt(0) + String(v.nome).split(' ')[0].slice(1).toLowerCase())
-    .replace(/\{data\}/g, data).replace(/\{local\}/g, local ? ', ' + local : '');
-  window.open('https://wa.me/55' + d + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  const aptos = S.vol.map(v => Object.assign({ s: situacaoVol(v) }, v)).filter(v => v.s.sit === 'apto' && (!sel.length || sel.includes(v.casa)))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  if (!aptos.length) { toast('Nenhum voluntário apto (ASO e NR 35 válidos) nessa seleção.', 'aviso'); return; }
+  const comFone = aptos.filter(v => foneValido(normFone(v.telefone))), semFone = aptos.filter(v => !foneValido(normFone(v.telefone)));
+  const chave = v => data + '|' + v.id;
+  const textoGrupo = msgConfirma('pessoal') + '\n\n*Aptos para o trabalho em altura:*\n' + aptos.map(v => '• ' + v.nome + (v.casa ? ' – ' + v.casa : '')).join('\n');
+  const linha = v => `<div class="gz-linha ${ENVIADOS_ZAP[chave(v)] ? 'gz-ok' : ''}" data-gzl="${esc(v.id)}">
+      <div class="gz-nome"><b>${esc(v.nome)}</b><span class="muted sm">${esc(v.casa || '—')} · ${esc(fmtFone(normFone(v.telefone)))}</span></div>
+      <button type="button" class="btn-zap" data-gz="${esc(v.id)}">${ic('whats')} <span>${ENVIADOS_ZAP[chave(v)] ? 'Reenviar' : 'Enviar'}</span></button></div>`;
+  const atualizar = () => {
+    const n = comFone.filter(v => ENVIADOS_ZAP[chave(v)]).length;
+    $('#gz-cont').textContent = `${n} de ${comFone.length} enviados`;
+    $('#gz-barra').style.width = (comFone.length ? Math.round(100 * n / comFone.length) : 0) + '%';
+    const b = $('#gz-prox'); if (b) { b.disabled = n === comFone.length; b.innerHTML = n === comFone.length ? 'Todos enviados' : `${ic('whats')} Enviar ao próximo`; }
+  };
+  const enviar = id => {
+    const v = comFone.filter(x => x.id === id)[0]; if (!v) return;
+    window.open('https://wa.me/55' + normFone(v.telefone) + '?text=' + encodeURIComponent(msgConfirma(primeiroNome(v.nome))), '_blank', 'noopener');
+    ENVIADOS_ZAP[chave(v)] = 1;
+    const l = $(`[data-gzl="${CSS.escape(id)}"]`); if (l) { l.classList.add('gz-ok'); l.querySelector('[data-gz] span').textContent = 'Reenviar'; }
+    atualizar();
+  };
+  abrirModal({
+    titulo: 'Mensagem para todos os aptos', largura: '640px',
+    corpo: `<p class="muted sm" style="margin-top:0">${aptos.length} voluntário(s) apto(s) para altura${sel.length ? ' em ' + sel.length + ' casa(s) de oração' : ''} · trabalho em <b>${esc(data)}</b>.</p>
+      <div class="gz-bloco"><h4>Opção 1 · Mensagem individual a cada um</h4>
+        <p class="muted sm">Toque em <b>Enviar ao próximo</b>: o WhatsApp abre com a mensagem já com o nome da pessoa. Envie, volte para esta tela e toque de novo.</p>
+        <div class="gz-prog"><div class="prog"><i id="gz-barra"></i></div><span class="sm" id="gz-cont"></span></div>
+        <button type="button" class="btn btn-zapg gz-prox" id="gz-prox"></button>
+        <div class="gz-lista">${comFone.map(linha).join('')}</div>
+        ${semFone.length ? `<p class="muted sm">Sem WhatsApp válido (corrija pelo lápis): ${semFone.map(v => esc(v.nome)).join(', ')}.</p>` : ''}</div>
+      <div class="gz-bloco"><h4>Opção 2 · Uma mensagem num grupo do WhatsApp</h4>
+        <p class="muted sm">Abre o WhatsApp para você escolher o grupo. Revise o texto, se quiser.</p>
+        <textarea id="gz-txt" rows="7">${esc(textoGrupo)}</textarea>
+        <div class="dir" style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost" id="gz-copiar">Copiar texto</button>
+          <button type="button" class="btn btn-zapg" id="gz-grupo">${ic('whats')} Escolher grupo no WhatsApp</button></div></div>`,
+    acoes: [{ label: 'Fechar' }]
+  });
+  atualizar();
+  $('#gz-prox').onclick = () => { const v = comFone.filter(x => !ENVIADOS_ZAP[chave(x)])[0]; if (v) enviar(v.id); };
+  $$('[data-gz]').forEach(b => b.onclick = () => enviar(b.dataset.gz));
+  $('#gz-copiar').onclick = async () => { try { await navigator.clipboard.writeText($('#gz-txt').value); toast('Texto copiado.'); } catch (e) { $('#gz-txt').select(); toast('Selecione e copie o texto manualmente.', 'aviso'); } };
+  $('#gz-grupo').onclick = () => {
+    const msg = $('#gz-txt').value, url = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    if (url.length > 7000) { try { navigator.clipboard.writeText(msg); } catch (e) {} toast('Texto longo demais para o link: foi copiado. Cole na conversa do grupo.', 'aviso'); window.open('https://wa.me/', '_blank', 'noopener'); return; }
+    window.open(url, '_blank', 'noopener');
+  };
 }
 
 const bdg2 = (ok, txt) =>`<span class="bdg ${ok ? 'b-ok' : 'b-err'}">${esc(txt || (ok ? 'Apto' : '—'))}</span>`;

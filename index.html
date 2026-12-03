@@ -160,6 +160,7 @@ body.com-editor{overflow:hidden}
 .ac-ass img{max-height:42px;max-width:180px;object-fit:contain;align-self:flex-start}
 .ac-bts{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
 .ac-bts .btn{padding:6px 10px;margin-right:4px}
+.ac-bts .btn-del-ass{color:var(--err);border-color:#E6C2C2} .ac-bts .btn-del-ass:hover{background:var(--err-bg)}
 .aviso-box,.dica-box{border:1px solid var(--linha);border-radius:9px;padding:14px;background:var(--gelo);font-size:13px}
 .aviso-box{text-align:center} .aviso-box .ic{width:30px;height:30px;color:var(--pri)}
 .dica-box ul{margin:6px 0 0;padding-left:18px} .dica-box li{margin-bottom:4px}
@@ -1353,7 +1354,7 @@ function telaDocs() {
         <td data-l="Data">${esc(d.data || '—')}</td>
         <td data-l="Assinaturas">${d.total ? `<div class="prog"><i style="width:${Math.round(100 * d.assinados / d.total)}%"></i></div><span class="sm">${d.assinados}/${d.total}</span>` : '<span class="muted sm">—</span>'}</td>
         <td data-l="Situação">${bdg(d.status)}</td>
-        <td class="dir"><button class="btn-icon" data-imp="${esc(d.id)}" title="Imprimir">${ic('print')}</button>${podeAdmin() ? `<button class="btn-icon btn-del" data-del="${esc(d.id)}" title="Excluir documento" aria-label="Excluir documento ${esc(d.id)}">${ic('trash')}</button>` : ''}</td></tr>`).join('')}</tbody>
+        <td class="dir"><button class="btn-icon" data-imp="${esc(d.id)}" title="Imprimir">${ic('print')}</button><button class="btn-icon btn-del" data-del="${esc(d.id)}" title="Excluir documento" aria-label="Excluir documento ${esc(d.id)}">${ic('trash')}</button></td></tr>`).join('')}</tbody>
     </table></div>` : `<div class="vazio">${ic('doc')}<p>${S.docs.length ? 'Nenhum documento com esses filtros.' : 'Nenhum documento emitido ainda. Comece por <b>Nova PT</b> ou <b>Nova APR</b>.'}</p></div>`}
   </section>`;
   $('#b-nova-pt').onclick = () => novaPT().catch(falha);
@@ -1554,8 +1555,8 @@ function barraEditor() {
         <button data-m="vincAPR">${ic('link')} Vincular APR já emitida…</button>` : `<button data-m="vincPT">${ic('link')} Vincular a uma PT já emitida…</button>
         ${ed.meta.vinculo ? `<button data-m="desvincular">${ic('x')} Desvincular da ${esc(ed.meta.vinculo)}</button>` : ''}`}
         <button data-m="dup">${ic('copy')} Duplicar documento</button>
-        ${podeAdmin() && ed.meta.status !== 'Cancelado' ? `<button data-m="cancelar" class="perigo">${ic('ban')} Cancelar documento</button>` : ''}
-        ${podeAdmin() ? `<button data-m="excluir" class="perigo">${ic('trash')} Excluir da lista</button>` : ''}</div></div>` : ''}
+        ${ed.meta.status !== 'Cancelado' ? `<button data-m="cancelar" class="perigo">${ic('ban')} Cancelar documento</button>` : ''}
+        <button data-m="excluir" class="perigo">${ic('trash')} Excluir da lista</button></div></div>` : ''}
       ${!doc && podeAdmin() ? `<div class="menu"><button class="btn-icon" id="b-mais" title="Mais ações">⋮</button><div class="menu-lista" id="menu-mais" hidden>
         <button data-m="emitir">${ic('plus')} Emitir documento com este modelo</button>
         ${ed.id && ed.padrao ? `<button data-m="restaurar">${ic('refresh')} Restaurar conteúdo original</button>` : ''}</div></div>` : ''}
@@ -1738,6 +1739,9 @@ function cartaoAssinante(a, cancelado) {
       <button class="btn-icon" data-ac="editar" data-id="${a.id}" title="Editar">${ic('gear')}</button>
       <button class="btn-icon" data-ac="remover" data-id="${a.id}" title="Remover">${ic('trash')}</button>
       <button class="btn-icon" data-ac="subir" data-id="${a.id}" title="Mover para cima">${ic('up')}</button></div>` : ''}
+    ${a.status === 'Assinado' && !cancelado ? `<div class="ac-bts">
+      <button class="btn btn-sm" data-ac="alterarAss" data-id="${a.id}" title="Corrigir dados: a assinatura atual é invalidada e a pessoa assina de novo">${ic('pen')} Alterar</button>
+      <button class="btn btn-sm btn-del-ass" data-ac="excluirAss" data-id="${a.id}" title="Invalidar esta assinatura">${ic('trash')} Excluir assinatura</button></div>` : ''}
   </div>`;
 }
 
@@ -1777,7 +1781,47 @@ async function acaoAssinante(ac, id) {
   } else if (ac === 'subir') {
     const l = ativosAssin(ed.assin); const i = l.findIndex(x => x.id === id);
     if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; await gravarAssinantes(l); }
+  } else if (ac === 'alterarAss' || ac === 'excluirAss') {
+    if (ed.sujo) { toast('Salve as alterações do documento antes de mexer nas assinaturas.', 'aviso'); return; }
+    formRefazerAssinatura(a, ac === 'excluirAss');
   }
+}
+
+// Assinatura já feita: não se apaga. Ela fica como "Invalidada" (com motivo no histórico) e,
+// se for o caso, a pessoa volta para a lista com um link novo para assinar de novo.
+function formRefazerAssinatura(a, excluir) {
+  const ed = S.ed, c = ed.c, papeis = papeisDoc(c);
+  abrirModal({
+    titulo: excluir ? 'Excluir assinatura' : 'Alterar assinatura',
+    corpo: `<div class="aviso-box">${ic('shield')}<p>A assinatura de <b>${esc(a.nomeAssinado || a.nome)}</b> (${fmtDH(a.assinadoEm)}) será <b>invalidada</b>: sai do documento, mas fica registrada no histórico com o motivo.${excluir ? '' : ' A pessoa recebe um link novo e assina de novo com os dados corrigidos.'}</p></div>
+      ${excluir ? `<label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0"><input type="checkbox" id="ra-manter" checked> <span>Manter a pessoa na lista para assinar de novo (gera um link novo)</span></label>` : `<div class="grade2">
+        <label class="fld col2"><span>Nome completo</span><input id="ra-nome" value="${esc(a.nome)}"></label>
+        <label class="fld"><span>CPF ou RG</span><input id="ra-doc" value="${esc(a.documento || '')}" inputmode="numeric"></label>
+        <label class="fld"><span>WhatsApp (com DDD)</span><input id="ra-fone" value="${esc(a.telefone ? fmtFone(a.telefone) : '')}" inputmode="tel" placeholder="(11) 98765-4321"></label>
+        <label class="fld col2"><span>Assina como</span><select id="ra-papel">${opcoes(papeis, a.papel)}</select></label></div>`}
+      <label class="fld"><span>Motivo (obrigatório)</span><textarea id="ra-motivo" rows="2" placeholder="${excluir ? 'Ex.: pessoa não participou da atividade' : 'Ex.: CPF informado errado'}"></textarea></label>`,
+    acoes: [{ label: 'Voltar' }, { label: excluir ? 'Excluir assinatura' : 'Invalidar e gerar novo link', cls: excluir ? 'btn-danger' : 'btn-primary', onClick: async () => {
+      const motivo = $('#ra-motivo').value.trim();
+      if (!motivo) { toast('Informe o motivo.', 'erro'); $('#ra-motivo').focus(); return; }
+      const p = { id: a.id, motivo, remover: excluir && !$('#ra-manter').checked };
+      if (!excluir) {
+        Object.assign(p, { nome: $('#ra-nome').value.trim(), documento: mascaraCpf($('#ra-doc').value.trim()), telefone: $('#ra-fone').value.replace(/\D/g, ''), papel: $('#ra-papel').value });
+        if (!p.nome) { toast('Informe o nome.', 'erro'); return; }
+        if (p.telefone && p.telefone.length < 10) { toast('WhatsApp incompleto: informe DDD + número.', 'erro'); return; }
+        if (p.papel !== 'colab' && p.papel !== 'part' && ativosAssin(ed.assin).some(x => x.papel === p.papel && x.id !== a.id)) { toast('Já existe um assinante para "' + rotPapel(c, p.papel) + '".', 'erro'); return; }
+      }
+      fecharModal();
+      try {
+        const r = await api('refazerAssinatura', p, { txt: 'Salvando…' });
+        ed.assin = r.assinantes; ed.meta = r.doc;
+        const i = S.docs.findIndex(d => d.id === ed.id);
+        if (i >= 0) S.docs[i] = Object.assign({}, r.doc, { total: ativosAssin(r.assinantes).length, assinados: ativosAssin(r.assinantes).filter(x => x.status === 'Assinado').length });
+        barraEditor(); painelAssinaturas(); await redesenhar();
+        toast(p.remover ? 'Assinatura excluída.' : 'Assinatura invalidada. Envie o novo link pelo WhatsApp.');
+      } catch (e) { falha(e); }
+    } }]
+  });
+  if ($('#ra-fone')) $('#ra-fone').oninput = e => { e.target.value = fmtFone(e.target.value.replace(/\D/g, '').slice(0, 11)) || e.target.value; };
 }
 
 async function gravarAssinantes(lista) {
@@ -2990,6 +3034,17 @@ const Demo = (() => {
       doDoc.forEach(a => { if (!vistos[a.id] && a.status === 'Pendente') a.status = 'Excluído'; if (!vistos[a.id] && a.status === 'Assinado') throw new Error('Não é possível remover quem já assinou (' + a.nome + ').'); });
       d.status = statusDoc(d); salvar(); return documento(d.id);
     },
+    refazerAssinatura(p, u) {
+      const a = db.assin.filter(x => x.id === p.id)[0];
+      if (!a || a.status !== 'Assinado') throw new Error('Assinatura não encontrada.');
+      const d = db.docs.filter(x => x.id === a.docId)[0];
+      if (!d || d.status === 'Cancelado' || d.status === 'Excluído') throw new Error('Documento cancelado.');
+      const motivo = String(p.motivo || '').trim(); if (!motivo) throw new Error('Informe o motivo.');
+      a.status = 'Invalidada';
+      if (!p.remover) db.assin.push({ id: 'AS' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), docId: d.id, ordem: a.ordem, papel: p.papel || a.papel, nome: p.nome || a.nome, documento: p.documento != null ? p.documento : a.documento, telefone: p.telefone != null ? p.telefone : a.telefone, token: tok(), status: 'Pendente', criado: agora() });
+      hist(d, u, 'assinatura de ' + (a.nomeAssinado || a.nome) + (p.remover ? ' excluída' : ' invalidada para nova assinatura') + ': ' + motivo);
+      d.status = statusDoc(d); salvar(); return documento(d.id);
+    },
     marcarEnviado(p) { const a = db.assin.filter(x => x.id === p.id)[0]; a.enviadoEm = agora(); salvar(); return a.enviadoEm; },
     salvarPdf() { throw new Error('Salvar no Drive só funciona com o sistema publicado no Google Apps Script.'); },
     salvarImagem(p) { if (p.img) db.imagens[p.id] = p.img; else delete db.imagens[p.id]; salvar(); return db.imagens; },
@@ -3044,7 +3099,7 @@ const Demo = (() => {
     redefinirSenha() { throw new Error('Usuários só podem ser gerenciados no sistema publicado.'); }
   };
   const PUB = { login: 1, paraAssinar: 1, assinar: 1, alterarSenhaLogin: 1 };
-  const SO_ADMIN = { salvarModelo: 1, ativarModelo: 1, restaurarModelo: 1, cancelarDocumento: 1, salvarImagem: 1, salvarConfig: 1, usuarios: 1, salvarVoluntario: 1, importarVoluntarios: 1, anexarAtestado: 1, removerAtestado: 1 };
+  const SO_ADMIN = { salvarModelo: 1, ativarModelo: 1, restaurarModelo: 1, salvarImagem: 1, salvarConfig: 1, usuarios: 1, salvarVoluntario: 1, importarVoluntarios: 1, anexarAtestado: 1, removerAtestado: 1 };
   return {
     api(action, p, token) {
       try {
